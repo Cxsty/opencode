@@ -31,6 +31,8 @@ type Decision = Data.TaggedEnum<{
   CacheOutlivesWindow: {}
   /** An explicit interval that isn't positive and shorter than a finite `duration`. */
   InvalidInterval: { readonly interval: Duration.Duration; readonly duration: Duration.Duration }
+  /** An explicit interval no shorter than the model's known `cache.ttl`, so every ping would land after it expired. */
+  IntervalOutlivesCache: { readonly interval: Duration.Duration; readonly ttl: Duration.Duration }
 }>
 const Decision = Data.taggedEnum<Decision>()
 
@@ -75,6 +77,8 @@ export const Plugin = define({
         Duration.isFinite(duration) &&
         Duration.isGreaterThan(interval, Duration.zero) &&
         Duration.isLessThan(interval, duration)
+      if (valid && ttl && Duration.isGreaterThanOrEqualTo(interval, ttl))
+        return Decision.IntervalOutlivesCache({ interval, ttl })
       // Without a cache.ttl, an interval shorter than five minutes assumes the five minutes most explicit caches last,
       // and a longer explicit one implies a cache that lasts at least that long, so it sets no earlier deadline.
       if (valid)
@@ -170,6 +174,12 @@ export const Plugin = define({
             Effect.logWarning("warming interval must be positive and shorter than a finite duration", {
               interval: decision.interval,
               duration: decision.duration,
+            }).pipe(Effect.andThen(stop)),
+          IntervalOutlivesCache: (decision) =>
+            Effect.logWarning("warming interval must be shorter than the model's cache.ttl", {
+              model: event.model,
+              interval: decision.interval,
+              ttl: decision.ttl,
             }).pipe(Effect.andThen(stop)),
           CacheOutlivesWindow: () =>
             Effect.gen(function* () {
