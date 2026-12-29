@@ -90,12 +90,12 @@ pub(super) fn read_file(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>, done: Compl
         }
         let Some(file) = tab_of(s, tab_id).and_then(|t| t.files.iter().find(|f| f.id == file_id)).cloned() else {
             return done.reject(format!(
-                "No downloaded file {file_id} in browser tab {id}: list them with browser_files"
+                "No downloaded file {file_id} in browser tab {id}: list them with BrowserTab.Files"
             ));
         };
         match file.state {
             browser_pane::DownloadState::Pending => {
-                return done.reject(format!("{} is still downloading: check browser_files again", file.name));
+                return done.reject(format!("{} is still downloading: check BrowserTab.Files again", file.name));
             }
             browser_pane::DownloadState::Failed => {
                 return done.reject(format!(
